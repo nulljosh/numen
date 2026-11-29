@@ -1,9 +1,9 @@
-// Hero wall: Numen sheets on the real parser (parse.js). Each sheet types its three linked cells, then changes the
-// first number and the chain recomputes, the way the app does.
+// Hero: one Numen sheet on the real parser (parse.js). It types its three linked cells, then changes the first number
+// and the chain recomputes, the way the app does.
 (function () {
   var wall = document.getElementById('nwall'); if (!wall || typeof parse !== 'function') return;
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var n = innerWidth <= 560 ? 3 : innerWidth <= 900 ? 6 : 9;
+  var n = 1;
   var SHEETS = [
     [['rent', '1200 * 12', '1450 * 12'], ['what I could save', '@1 * 0.3'], ['left over each month', '@2 / 12']],
     [['pizza', '18.50', '24'], ['tip', '@1 * 0.18'], ['each of three', '(@1 + @2) / 3']],
@@ -47,7 +47,7 @@
   })(i);
 })();
 
-// Hero parallax: the wall drifts at 0.45, the copy lifts at 0.2 and fades. Off under reduced motion.
+// Hero parallax: the sheet drifts at 0.45, the copy lifts at 0.2 and fades. Off under reduced motion.
 (function () {
   var bg = document.querySelector('.hero-bg'), copy = document.querySelector('.hero-copy');
   if (!bg || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
