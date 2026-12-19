@@ -11,7 +11,7 @@ sealed class Token {
     data class Name(val name: String) : Token()
     object Plus : Token(); object Minus : Token(); object Star : Token()
     object Slash : Token(); object Caret : Token()
-    object LParen : Token(); object RParen : Token()
+    object LParen : Token(); object RParen : Token(); object Comma : Token()
 }
 
 class ParseException(message: String) : Exception(message)
@@ -42,6 +42,7 @@ fun tokenize(src: String): List<Token> {
             '+' -> out.add(Token.Plus); '-' -> out.add(Token.Minus)
             '*' -> out.add(Token.Star); '/' -> out.add(Token.Slash)
             '^' -> out.add(Token.Caret); '(' -> out.add(Token.LParen); ')' -> out.add(Token.RParen)
+            ',' -> out.add(Token.Comma)
             else -> throw ParseException("unexpected \"$c\"")
         }
         i++
@@ -59,6 +60,13 @@ val FUNCTIONS: Map<String, (Double) -> Double> = mapOf(
     "log" to ::ln, "ln" to ::ln, "log10" to ::log10, "log2" to { x: Double -> log2(x) },
 )
 
+// Two arguments. min and max take more: min(a, b, c) is min(min(a, b), c).
+// mod keeps the sign of the divisor, so mod(-1, 12) is 11, the hour before midnight.
+val FUNCTIONS2: Map<String, (Double, Double) -> Double> = mapOf(
+    "min" to { a: Double, b: Double -> min(a, b) }, "max" to { a: Double, b: Double -> max(a, b) },
+    "atan2" to { a: Double, b: Double -> atan2(a, b) }, "mod" to { a: Double, b: Double -> a - b * floor(a / b) },
+)
+
 val CONSTANTS: Map<String, Double> = mapOf("pi" to PI, "e" to E, "tau" to 2 * PI)
 
 sealed class Ast {
@@ -67,6 +75,7 @@ sealed class Ast {
     data class VarLit(val name: String) : Ast()
     data class Neg(val arg: Ast) : Ast()
     data class Call(val name: String, val arg: Ast) : Ast()
+    data class Call2(val name: String, val left: Ast, val right: Ast) : Ast()
     data class Op(val op: Char, val left: Ast, val right: Ast) : Ast()
 }
 
@@ -104,6 +113,17 @@ fun parse(src: String): Ast {
                     Ast.Call(t.name, arg)
                 } else if (t.name in FUNCTIONS) {
                     throw ParseException("${t.name} needs an argument, e.g. ${t.name}(2)")
+                } else if (t.name in FUNCTIONS2) {
+                    val usage = "${t.name} needs two numbers, e.g. ${t.name}(2, 3)"
+                    if (peek() !is Token.LParen) throw ParseException(usage)
+                    p++
+                    var left = expr()
+                    var n = 1
+                    while (peek() is Token.Comma) { p++; left = Ast.Call2(t.name, left, expr()); n++ }
+                    if (peek() !is Token.RParen) throw ParseException("missing ) after ${t.name}(")
+                    p++
+                    if (n < 2 || (n > 2 && t.name != "min" && t.name != "max")) throw ParseException(usage)
+                    left
                 } else if (t.name in CONSTANTS) {
                     Ast.NumLit(CONSTANTS.getValue(t.name))
                 } else {
@@ -159,6 +179,7 @@ fun refs(ast: Ast, out: MutableSet<String> = mutableSetOf()): Set<String> {
         is Ast.RefLit -> out.add(ast.id)
         is Ast.Neg -> refs(ast.arg, out)
         is Ast.Call -> refs(ast.arg, out)
+        is Ast.Call2 -> { refs(ast.left, out); refs(ast.right, out) }
         is Ast.Op -> { refs(ast.left, out); refs(ast.right, out) }
         else -> {}
     }
@@ -172,6 +193,7 @@ fun evalAst(ast: Ast, lookup: (String) -> Double, vars: Map<String, Double> = em
         is Ast.VarLit -> vars[ast.name] ?: Double.NaN
         is Ast.Neg -> -evalAst(ast.arg, lookup, vars)
         is Ast.Call -> FUNCTIONS.getValue(ast.name)(evalAst(ast.arg, lookup, vars))
+        is Ast.Call2 -> FUNCTIONS2.getValue(ast.name)(evalAst(ast.left, lookup, vars), evalAst(ast.right, lookup, vars))
         is Ast.Op -> {
             val a = evalAst(ast.left, lookup, vars)
             val b = evalAst(ast.right, lookup, vars)

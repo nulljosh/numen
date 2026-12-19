@@ -57,6 +57,10 @@ check(val("sqrt(x)", ["x": 9]) == 3, "a function over the graph variable")
 check(throwsParse("sqrt"), "a function without an argument is an error")
 check(throwsParse("sqrt(2"), "an unclosed call is an error")
 
+check(val("min(3, 2)") == 2 && val("max(1, 2, 5, 4)") == 5, "min and max, with more than two")
+check(val("mod(-1, 12)") == 11 && close(val("atan2(1, 1)"), .pi / 4), "mod and atan2")
+check(throwsParse("min(3)") && throwsParse("mod(1, 2, 3)") && throwsParse("2, 3"), "the wrong number of arguments is an error")
+
 // MARK: implicit multiplication
 
 check(val("2(3+4)") == 14, "implicit multiply before a paren")

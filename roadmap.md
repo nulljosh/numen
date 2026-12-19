@@ -29,10 +29,8 @@
   `@id` at the end of the expression instead of at the caret (SwiftUI's TextField exposes
   no selection range), and cards drag by a grip rather than anywhere on the card.
 - App icon is currently the landing-page mark rendered square. Worth a real icon pass.
-- Functions take one argument only. `min`/`max`/`atan2` need a comma-argument list.
 - Scrub a number by dragging on the digit itself (Tydlig's other signature gesture)
 - Units (`5 km + 300 m`) and a custom keypad for touch
-- Undo/redo
 - Multi-device sync, replace localStorage with a KV-backed `functions/api` route
 - Custom domain: live at https://numen.heyitsmejosh.com. Shipped as a Worker with static assets, not Pages, because the Pages custom-domain API rejects both the DNS token and wrangler OAuth; `wrangler deploy` attaches the domain itself from the `[[routes]] custom_domain` line.
 
@@ -42,4 +40,3 @@
 ## Ingested 2026-10-30
 
 ## Ingested 2026-11-16
-- [ ] (Note "Numen") How can we bump this project? Next steps?

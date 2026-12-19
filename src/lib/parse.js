@@ -1,5 +1,5 @@
 // Recursive-descent parser for + - * / ^ ( ), numbers, `x` (graph variable),
-// single-argument functions, the constants pi/e/tau, and `@id` references to
+// functions of one argument, min/max/atan2/mod, the constants pi/e/tau, and `@id` references to
 // another node's result.
 //
 // Kept in lockstep with ios/App/Parser.swift — the two are one grammar with two
@@ -33,7 +33,7 @@ export function tokenize(src) {
       i += m[0].length;
       continue;
     }
-    if ('+-*/^()'.includes(c)) { out.push({ type: c, start: i, end: i + 1 }); i++; continue; }
+    if ('+-*/^(),'.includes(c)) { out.push({ type: c, start: i, end: i + 1 }); i++; continue; }
     throw new SyntaxError(`unexpected "${c}"`);
   }
   return out;
@@ -56,6 +56,10 @@ export const FUNCTIONS = {
   round: Math.round, sign: Math.sign,
   log: Math.log, ln: Math.log, log10: Math.log10, log2: Math.log2,
 };
+
+// Two arguments. min and max take more: min(a, b, c) is min(min(a, b), c).
+// mod keeps the sign of the divisor, so mod(-1, 12) is 11, the hour before midnight.
+export const FUNCTIONS2 = { min: Math.min, max: Math.max, atan2: Math.atan2, mod: (a, b) => a - b * Math.floor(a / b) };
 
 export const CONSTANTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
@@ -87,6 +91,14 @@ export function parse(src) {
         return { kind: 'call', name: t.name, arg, start: t.start, end: t.end };
       }
       if (t.name in FUNCTIONS) throw new SyntaxError(`${t.name} needs an argument, e.g. ${t.name}(2)`);
+      if (t.name in FUNCTIONS2) {
+        if (!eat('(')) throw new SyntaxError(`${t.name} needs two numbers, e.g. ${t.name}(2, 3)`);
+        let left = expr(), n = 1;
+        while (eat(',')) { left = { kind: 'call2', name: t.name, left, right: expr() }; n++; }
+        if (!eat(')')) throw new SyntaxError(`missing ) after ${t.name}(`);
+        if (n < 2 || (n > 2 && t.name !== 'min' && t.name !== 'max')) throw new SyntaxError(`${t.name} needs two numbers, e.g. ${t.name}(2, 3)`);
+        return left;
+      }
       if (t.name in CONSTANTS) return { kind: 'num', value: CONSTANTS[t.name], start: t.start, end: t.end };
       return { kind: 'var', name: t.name, start: t.start, end: t.end };
     }
@@ -133,7 +145,7 @@ export function refs(ast, out = new Set()) {
   if (ast.kind === 'ref') out.add(ast.id);
   if (ast.kind === 'neg') refs(ast.arg, out);
   if (ast.kind === 'call') refs(ast.arg, out);
-  if (ast.kind === 'op') { refs(ast.left, out); refs(ast.right, out); }
+  if (ast.kind === 'op' || ast.kind === 'call2') { refs(ast.left, out); refs(ast.right, out); }
   return out;
 }
 
@@ -143,7 +155,7 @@ export function numbers(ast, out = []) {
   if (ast.kind === 'num') out.push(ast);
   if (ast.kind === 'neg') numbers(ast.arg, out);
   if (ast.kind === 'call') numbers(ast.arg, out);
-  if (ast.kind === 'op') { numbers(ast.left, out); numbers(ast.right, out); }
+  if (ast.kind === 'op' || ast.kind === 'call2') { numbers(ast.left, out); numbers(ast.right, out); }
   return out;
 }
 
@@ -155,6 +167,7 @@ export function evalAst(ast, lookup, vars = {}) {
     case 'var': return ast.name in vars ? vars[ast.name] : NaN;
     case 'neg': return -evalAst(ast.arg, lookup, vars);
     case 'call': return FUNCTIONS[ast.name](evalAst(ast.arg, lookup, vars));
+    case 'call2': return FUNCTIONS2[ast.name](evalAst(ast.left, lookup, vars), evalAst(ast.right, lookup, vars));
     case 'op': {
       const a = evalAst(ast.left, lookup, vars);
       const b = evalAst(ast.right, lookup, vars);

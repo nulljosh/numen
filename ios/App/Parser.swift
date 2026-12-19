@@ -1,5 +1,5 @@
 // Recursive-descent parser for + - * / ^ ( ), numbers, `x` (graph variable),
-// single-argument functions, the constants pi/e/tau, and `@id` references to
+// functions of one argument, min/max/atan2/mod, the constants pi/e/tau, and `@id` references to
 // another node's result.
 //
 // A line-for-line port of src/lib/parse.js. Divergences from the JS are bugs,
@@ -80,7 +80,7 @@ func tokenize(_ src: String) throws -> [Token] {
             continue
         }
 
-        if "+-*/^()".contains(c) {
+        if "+-*/^(),".contains(c) {
             // note: a bare "." never reaches here — it is not in this set and falls through
             // to the throw below, same as the JS.
             out.append(Token(kind: .sym(c), start: i, end: i + 1))
@@ -100,6 +100,7 @@ indirect enum Expr {
     case neg(Expr)
     case op(Character, Expr, Expr)
     case call(String, Expr)
+    case call2(String, Expr, Expr)
 }
 
 // `log` is the NATURAL logarithm, matching mathjs, src/lib/parse.js and curvely's
@@ -113,6 +114,13 @@ let functions: [String: (Double) -> Double] = [
     "round": { $0.rounded() }, "sign": { $0 > 0 ? 1 : ($0 < 0 ? -1 : 0) },
     "log": Foundation.log, "ln": Foundation.log,
     "log10": log10, "log2": log2,
+]
+
+// Two arguments. min and max take more: min(a, b, c) is min(min(a, b), c). As in JS, a NaN on either side wins.
+// mod keeps the sign of the divisor, so mod(-1, 12) is 11, the hour before midnight.
+let functions2: [String: (Double, Double) -> Double] = [
+    "min": { $0.isNaN || $1.isNaN ? .nan : Swift.min($0, $1) }, "max": { $0.isNaN || $1.isNaN ? .nan : Swift.max($0, $1) },
+    "atan2": { Foundation.atan2($0, $1) }, "mod": { $0 - $1 * ($0 / $1).rounded(.down) },
 ]
 
 let constants: [String: Double] = ["pi": .pi, "e": M_E, "tau": 2 * .pi]
@@ -150,6 +158,15 @@ func parse(_ src: String) throws -> Expr {
                     return .call(n, arg)
                 }
                 throw ParseError("\(n) needs an argument, e.g. \(n)(2)")
+            }
+            if functions2[n] != nil {
+                let usage = ParseError("\(n) needs two numbers, e.g. \(n)(2, 3)")
+                if !eat("(") { throw usage }
+                var left = try expr(), count = 1
+                while eat(",") { left = .call2(n, left, try expr()); count += 1 }
+                if !eat(")") { throw ParseError("missing ) after \(n)(") }
+                if count < 2 || (count > 2 && n != "min" && n != "max") { throw usage }
+                return left
             }
             if let v = constants[n] { return .num(v) }
             return .variable(n)
@@ -222,7 +239,7 @@ func refs(_ e: Expr) -> Set<String> {
         case .ref(let id): out.insert(id)
         case .neg(let a): walk(a)
         case .call(_, let a): walk(a)
-        case .op(_, let l, let r): walk(l); walk(r)
+        case .op(_, let l, let r), .call2(_, let l, let r): walk(l); walk(r)
         case .num, .variable: break
         }
     }
@@ -244,6 +261,9 @@ func evalAst(_ e: Expr, lookup: (String) -> Double, vars: [String: Double] = [:]
     case .call(let name, let a):
         guard let fn = functions[name] else { return .nan }
         return fn(evalAst(a, lookup: lookup, vars: vars))
+    case .call2(let name, let l, let r):
+        guard let fn = functions2[name] else { return .nan }
+        return fn(evalAst(l, lookup: lookup, vars: vars), evalAst(r, lookup: lookup, vars: vars))
     case .op(let o, let l, let r):
         let a = evalAst(l, lookup: lookup, vars: vars)
         let b = evalAst(r, lookup: lookup, vars: vars)
