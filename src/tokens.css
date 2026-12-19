@@ -1,1 +1,9 @@
-@import url('https://jaybulb.com/tokens.css');
+/* The app's own colours. It used to borrow jaybulb.com's, which had no names for half of these: in light mode the title was white on cream. */
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6fa; --surface: #ffffff; --fg: #12151c; --muted: #5b6474; --line: #d9dee8;
+  --accent: #a35400; --danger: #c0322b;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d0f14; --surface: #171a21; --fg: #f2f4f8; --muted: #97a0b1; --line: #2a2f3a; --accent: #ffb020; --danger: #ff7a72; }
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parse, evalAst } from './parse.js';
+import { parse, evalAst, refs } from './parse.js';
 import { emptySheet, addNode, update, removeNode, dependents, evaluate, format } from './sheet.js';
 
 const val = (s, vars = {}) => evalAst(parse(s), () => NaN, vars);
@@ -33,6 +33,15 @@ describe('parse', () => {
     expect(val('sqrt(x)', { x: 9 })).toBe(3);
     expect(() => parse('sqrt')).toThrow();
     expect(() => parse('sqrt(2')).toThrow();
+  });
+
+  it('reads functions of two numbers', () => {
+    expect(val('min(3, 2)')).toBe(2);
+    expect(val('max(1, 2, 5, 4)')).toBe(5);
+    expect(val('mod(-1, 12)')).toBe(11);
+    expect(val('atan2(1, 1)')).toBeCloseTo(Math.PI / 4, 9);
+    expect(refs(parse('max(@1, @2 + 1)'))).toEqual(new Set(['1', '2']));
+    for (const bad of ['min(3)', 'mod(1, 2, 3)', '2, 3', 'min', 'max(1, 2']) expect(() => parse(bad)).toThrow();
   });
 
   it('multiplies implicitly against a name, ref or paren — but never two bare numbers', () => {

@@ -11,9 +11,15 @@ body {
 
 .app { display: flex; flex-direction: column; height: 100vh; }
 
-.bar { padding: 14px 20px; border-bottom: 1px solid var(--line, #2a2a2e); }
+.bar { position: relative; padding: 14px 120px 14px 20px; border-bottom: 1px solid var(--line, #2a2a2e); }
 .bar h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .bar p { margin: 4px 0 0; font-size: 13px; color: var(--muted, #8b8b93); }
+
+.undo { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; }
+.undo button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; }
+.undo button:hover:enabled { background: var(--line, #2a2a2e); }
+.undo button:disabled { opacity: .3; cursor: default; }
+.undo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 
 .canvas { position: relative; flex: 1; overflow: auto; touch-action: none; }
 

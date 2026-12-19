@@ -1,6 +1,6 @@
 {
   "name": "numen",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A calculator with no rows, write anywhere on an infinite canvas, with dynamic linking and plotting.",
   "keywords": ["calculator", "infinite-canvas", "graphing", "linked-expressions"],
   "license": "MIT",
